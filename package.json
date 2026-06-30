@@ -1,0 +1,11 @@
+{
+  "name": "aluguel-carros-web",
+  "version": "1.0.0",
+  "description": "CRUD com interface web - Aluguel de Carros (Banco de Dados M3 - UNIVALI)",
+  "main": "index.js",
+  "scripts": { "start": "node index.js" },
+  "dependencies": {
+    "express": "^4.19.2",
+    "mysql2": "^3.11.0"
+  }
+}

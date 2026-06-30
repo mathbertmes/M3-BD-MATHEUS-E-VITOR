@@ -1,0 +1,422 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Aluguel de Carros — Gestão</title>
+  <style>
+    :root {
+      --bg: #0f1115;
+      --surface: #181b22;
+      --surface-2: #1f232c;
+      --border: #2a2f3a;
+      --text: #e6e8ec;
+      --muted: #8b919e;
+      --accent: #3b82f6;
+      --accent-hover: #2f6fe0;
+      --danger: #ef4444;
+      --ok: #22c55e;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+    header {
+      padding: 20px 28px;
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: baseline;
+      gap: 12px;
+    }
+    header h1 { font-size: 18px; margin: 0; font-weight: 600; }
+    header span { color: var(--muted); font-size: 13px; }
+    .layout { display: flex; min-height: calc(100vh - 61px); }
+    nav {
+      width: 200px;
+      border-right: 1px solid var(--border);
+      padding: 16px 12px;
+      flex-shrink: 0;
+    }
+    nav button {
+      width: 100%;
+      text-align: left;
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      padding: 10px 12px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      margin-bottom: 4px;
+    }
+    nav button:hover { background: var(--surface); color: var(--text); }
+    nav button.ativo { background: var(--surface-2); color: var(--text); font-weight: 600; }
+    main { flex: 1; padding: 24px 28px; overflow-x: auto; }
+    .toolbar {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 16px;
+    }
+    .toolbar h2 { margin: 0; font-size: 16px; font-weight: 600; }
+    button.primario {
+      background: var(--accent);
+      color: white;
+      border: none;
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+      font-weight: 500;
+    }
+    button.primario:hover { background: var(--accent-hover); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      text-align: left;
+      padding: 10px 12px;
+      border-bottom: 1px solid var(--border);
+      white-space: nowrap;
+    }
+    th { color: var(--muted); font-weight: 500; font-size: 12px; text-transform: uppercase; letter-spacing: .03em; }
+    tr:hover td { background: var(--surface); }
+    .acoes button {
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 12px;
+      margin-right: 6px;
+    }
+    .acoes button.del:hover { border-color: var(--danger); color: var(--danger); }
+    .acoes button.edit:hover { border-color: var(--accent); color: var(--accent); }
+    .vazio { color: var(--muted); padding: 24px 0; }
+
+    /* Modal do formulário */
+    .overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,.6);
+      align-items: center; justify-content: center;
+      padding: 20px;
+    }
+    .overlay.aberto { display: flex; }
+    .modal {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      width: 100%;
+      max-width: 440px;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 22px 24px;
+    }
+    .modal h3 { margin: 0 0 16px; font-size: 16px; }
+    .campo { margin-bottom: 12px; }
+    .campo label { display: block; font-size: 12px; color: var(--muted); margin-bottom: 5px; }
+    .campo input, .campo select {
+      width: 100%;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 11px;
+      border-radius: 7px;
+      font-size: 14px;
+    }
+    .campo input:focus, .campo select:focus { outline: none; border-color: var(--accent); }
+    .modal-acoes { display: flex; gap: 10px; justify-content: flex-end; margin-top: 18px; }
+    button.secundario {
+      background: transparent;
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: 9px 16px;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 14px;
+    }
+    #toast {
+      position: fixed; bottom: 22px; right: 22px;
+      background: var(--surface-2);
+      border: 1px solid var(--border);
+      border-left: 3px solid var(--ok);
+      padding: 12px 16px;
+      border-radius: 8px;
+      font-size: 14px;
+      opacity: 0; transform: translateY(8px);
+      transition: all .2s;
+      pointer-events: none;
+    }
+    #toast.erro { border-left-color: var(--danger); }
+    #toast.show { opacity: 1; transform: translateY(0); }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Aluguel de Carros</h1>
+    <span>Painel de gestão — Banco de Dados M3</span>
+  </header>
+
+  <div class="layout">
+    <nav id="menu"></nav>
+    <main>
+      <div class="toolbar">
+        <h2 id="titulo"></h2>
+        <button class="primario" id="btnNovo">+ Novo</button>
+      </div>
+      <div id="tabela"></div>
+    </main>
+  </div>
+
+  <!-- Modal de formulário (criar/editar) -->
+  <div class="overlay" id="overlay">
+    <div class="modal">
+      <h3 id="modalTitulo"></h3>
+      <div id="formCampos"></div>
+      <div class="modal-acoes">
+        <button class="secundario" id="btnCancelar">Cancelar</button>
+        <button class="primario" id="btnSalvar">Salvar</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    // ----------------------------------------------------------
+    // Configuração das 4 entidades.
+    // Cada campo: nome (= coluna no banco), rótulo, e tipo do input.
+    // ----------------------------------------------------------
+    const ENTIDADES = {
+      clientes: {
+        titulo: "Clientes",
+        campos: [
+          { nome: "nome",  rotulo: "Nome",  tipo: "text" },
+          { nome: "cpf",   rotulo: "CPF",   tipo: "text" },
+          { nome: "cnh",   rotulo: "CNH",   tipo: "text" },
+          { nome: "email", rotulo: "E-mail", tipo: "text" },
+        ],
+      },
+      veiculos: {
+        titulo: "Veículos",
+        campos: [
+          { nome: "placa", rotulo: "Placa", tipo: "text" },
+          { nome: "cor",   rotulo: "Cor",   tipo: "text" },
+          { nome: "quilometragem", rotulo: "Quilometragem", tipo: "number" },
+          { nome: "ano",   rotulo: "Ano",   tipo: "number" },
+          { nome: "status_veiculo", rotulo: "Status", tipo: "select",
+            opcoes: ["Disponível", "Alugado", "Manutenção"] },
+          { nome: "id_modelo",    rotulo: "ID Modelo",    tipo: "number" },
+          { nome: "id_categoria", rotulo: "ID Categoria", tipo: "number" },
+          { nome: "id_filial",    rotulo: "ID Filial",    tipo: "number" },
+        ],
+      },
+      funcionarios: {
+        titulo: "Funcionários",
+        campos: [
+          { nome: "nome",  rotulo: "Nome",  tipo: "text" },
+          { nome: "cpf",   rotulo: "CPF",   tipo: "text" },
+          { nome: "cargo", rotulo: "Cargo", tipo: "text" },
+          { nome: "id_filial", rotulo: "ID Filial", tipo: "number" },
+        ],
+      },
+      locacoes: {
+        titulo: "Locações",
+        campos: [
+          { nome: "data_locacao", rotulo: "Data locação", tipo: "date" },
+          { nome: "data_retirada", rotulo: "Data retirada", tipo: "date" },
+          { nome: "data_prevista_devolucao", rotulo: "Previsão devolução", tipo: "date" },
+          { nome: "data_devolucao", rotulo: "Data devolução", tipo: "date" },
+          { nome: "valor_total", rotulo: "Valor total", tipo: "number" },
+          { nome: "status_locacao", rotulo: "Status", tipo: "select",
+            opcoes: ["Ativa", "Finalizada", "Cancelada"] },
+          { nome: "id_cliente",     rotulo: "ID Cliente",     tipo: "number" },
+          { nome: "id_veiculo",     rotulo: "ID Veículo",     tipo: "number" },
+          { nome: "id_funcionario", rotulo: "ID Funcionário", tipo: "number" },
+        ],
+      },
+    };
+
+    let entidadeAtual = "clientes";
+    let editandoId = null; // null = criando; número = editando
+
+    // ---- Helpers ----
+    function toast(msg, erro = false) {
+      const t = document.getElementById("toast");
+      t.textContent = msg;
+      t.className = "show" + (erro ? " erro" : "");
+      setTimeout(() => (t.className = ""), 2600);
+    }
+
+    // Data vinda do banco (ISO) -> YYYY-MM-DD para input[type=date]
+    function formatarData(valor) {
+      if (!valor) return "";
+      return String(valor).slice(0, 10);
+    }
+
+    async function api(metodo, url, corpo) {
+      const opcoes = { method: metodo, headers: { "Content-Type": "application/json" } };
+      if (corpo) opcoes.body = JSON.stringify(corpo);
+      const resp = await fetch(url, opcoes);
+      const dados = await resp.json();
+      if (!resp.ok) throw new Error(dados.erro || "Erro");
+      return dados;
+    }
+
+    // ---- Menu lateral ----
+    function montarMenu() {
+      const menu = document.getElementById("menu");
+      menu.innerHTML = "";
+      for (const chave in ENTIDADES) {
+        const b = document.createElement("button");
+        b.textContent = ENTIDADES[chave].titulo;
+        b.className = chave === entidadeAtual ? "ativo" : "";
+        b.onclick = () => { entidadeAtual = chave; editandoId = null; render(); };
+        menu.appendChild(b);
+      }
+    }
+
+    // ---- Tabela ----
+    async function render() {
+      montarMenu();
+      const conf = ENTIDADES[entidadeAtual];
+      document.getElementById("titulo").textContent = conf.titulo;
+      const alvo = document.getElementById("tabela");
+      alvo.innerHTML = '<div class="vazio">Carregando...</div>';
+
+      let registros;
+      try {
+        registros = await api("GET", "/" + entidadeAtual);
+      } catch (e) {
+        alvo.innerHTML = '<div class="vazio">Erro ao carregar: ' + e.message + "</div>";
+        return;
+      }
+
+      if (registros.length === 0) {
+        alvo.innerHTML = '<div class="vazio">Nenhum registro. Clique em “+ Novo”.</div>';
+        return;
+      }
+
+      // colunas = id + as colunas conhecidas da entidade (ignora os campos extras do JOIN)
+      const colunas = ["id", ...conf.campos.map((c) => c.nome)];
+      let html = "<table><thead><tr>";
+      colunas.forEach((c) => (html += "<th>" + c + "</th>"));
+      html += "<th>Ações</th></tr></thead><tbody>";
+
+      registros.forEach((reg) => {
+        html += "<tr>";
+        colunas.forEach((c) => {
+          let v = reg[c];
+          if (v === null || v === undefined) v = "—";
+          else if (c.startsWith("data_")) v = formatarData(v);
+          html += "<td>" + v + "</td>";
+        });
+        html += '<td class="acoes">' +
+          '<button class="edit" onclick="abrirEdicao(' + reg.id + ')">Editar</button>' +
+          '<button class="del" onclick="remover(' + reg.id + ')">Excluir</button>' +
+          "</td></tr>";
+      });
+      html += "</tbody></table>";
+      alvo.innerHTML = html;
+
+      window._registros = registros; // guarda para preencher o form de edição
+    }
+
+    // ---- Formulário (modal) ----
+    function montarFormulario(valores) {
+      const conf = ENTIDADES[entidadeAtual];
+      const alvo = document.getElementById("formCampos");
+      alvo.innerHTML = "";
+      conf.campos.forEach((campo) => {
+        const div = document.createElement("div");
+        div.className = "campo";
+        const valor = valores ? (valores[campo.nome] ?? "") : "";
+        let inputHtml;
+        if (campo.tipo === "select") {
+          inputHtml = '<select id="f_' + campo.nome + '">' +
+            campo.opcoes.map((o) =>
+              '<option value="' + o + '"' + (o === valor ? " selected" : "") + ">" + o + "</option>"
+            ).join("") + "</select>";
+        } else {
+          const v = campo.tipo === "date" ? formatarData(valor) : valor;
+          inputHtml = '<input id="f_' + campo.nome + '" type="' + campo.tipo + '" value="' + v + '" />';
+        }
+        div.innerHTML = "<label>" + campo.rotulo + "</label>" + inputHtml;
+        alvo.appendChild(div);
+      });
+    }
+
+    function abrirCriacao() {
+      editandoId = null;
+      document.getElementById("modalTitulo").textContent = "Novo registro";
+      montarFormulario(null);
+      document.getElementById("overlay").classList.add("aberto");
+    }
+
+    window.abrirEdicao = function (id) {
+      editandoId = id;
+      const reg = window._registros.find((r) => r.id === id);
+      document.getElementById("modalTitulo").textContent = "Editar registro #" + id;
+      montarFormulario(reg);
+      document.getElementById("overlay").classList.add("aberto");
+    };
+
+    function fecharModal() {
+      document.getElementById("overlay").classList.remove("aberto");
+    }
+
+    async function salvar() {
+      const conf = ENTIDADES[entidadeAtual];
+      const corpo = {};
+      conf.campos.forEach((campo) => {
+        let v = document.getElementById("f_" + campo.nome).value;
+        if (v === "") v = null; // campo vazio vira null
+        corpo[campo.nome] = v;
+      });
+
+      try {
+        if (editandoId === null) {
+          await api("POST", "/" + entidadeAtual, corpo);
+          toast("Registro criado.");
+        } else {
+          await api("PUT", "/" + entidadeAtual + "/" + editandoId, corpo);
+          toast("Registro atualizado.");
+        }
+        fecharModal();
+        render();
+      } catch (e) {
+        toast("Erro: " + e.message, true);
+      }
+    }
+
+    window.remover = async function (id) {
+      if (!confirm("Excluir o registro #" + id + "?")) return;
+      try {
+        await api("DELETE", "/" + entidadeAtual + "/" + id);
+        toast("Registro excluído.");
+        render();
+      } catch (e) {
+        toast("Erro: " + e.message, true);
+      }
+    };
+
+    // ---- Eventos ----
+    document.getElementById("btnNovo").onclick = abrirCriacao;
+    document.getElementById("btnSalvar").onclick = salvar;
+    document.getElementById("btnCancelar").onclick = fecharModal;
+    document.getElementById("overlay").onclick = (e) => {
+      if (e.target.id === "overlay") fecharModal();
+    };
+
+    // ---- Início ----
+    render();
+  </script>
+</body>
+</html>
